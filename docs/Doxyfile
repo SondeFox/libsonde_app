@@ -1,0 +1,18 @@
+# Doxygen configuration for the API reference of libsonde_app (the docs
+# workflow publishes it). Run from the repository root:
+#   mkdir -p build && doxygen docs/Doxyfile
+# The output goes to build/api/html.
+PROJECT_NAME           = "libsonde_app"
+PROJECT_BRIEF          = "SondeHub upload core: the C++ interface"
+OUTPUT_DIRECTORY       = build/api
+INPUT                  = include/sonde_app
+FILE_PATTERNS          = *.h
+INPUT_FILTER           = "python3 tools/doxygen_filter.py"
+EXTRACT_ALL            = YES
+SORT_MEMBER_DOCS       = NO
+FULL_PATH_NAMES        = NO
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+HAVE_DOT               = NO
+QUIET                  = YES
+WARN_IF_UNDOCUMENTED   = NO

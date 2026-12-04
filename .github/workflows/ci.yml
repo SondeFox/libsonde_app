@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Clive Blackledge
+# Build and test on every push to main and every pull request. Standard
+# GitHub-hosted runners only; no secret is used. Nothing here contacts
+# SondeHub: the tests that use the network talk to a stand-in server on
+# 127.0.0.1.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # libsonde changes without a push here: build against it once a week.
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      libsonde_ref:
+        description: "Branch, tag or commit of libsonde to build beside (empty: its default branch)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  # A newer push to a pull request replaces that pull request's run. Every
+  # other run is alone in its group, so every commit on main gets a result.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.os }} / ${{ matrix.compiler }} / ${{ matrix.build }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+        compiler: [gcc, clang]
+        build: [release, sanitize]
+        exclude:
+          # macOS has one compiler here: Apple Clang, as "clang".
+          - os: macos-15
+            compiler: gcc
+          # The sanitizer build runs once per compiler: GCC on x86-64, Clang
+          # on arm64, Apple Clang on macOS.
+          - os: ubuntu-24.04
+            compiler: clang
+            build: sanitize
+          - os: ubuntu-24.04-arm
+            compiler: gcc
+            build: sanitize
+    env:
+      CC: ${{ matrix.compiler == 'gcc' && 'gcc' || 'clang' }}
+      CXX: ${{ matrix.compiler == 'gcc' && 'g++' || 'clang++' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: libsonde_app
+          persist-credentials: false
+      # libsonde beside it: two headers and the test harness come from there.
+      # By default the repository of that name under the same account, at
+      # its default branch. A fork that keeps libsonde elsewhere sets the
+      # repository variable LIBSONDE_REPOSITORY; LIBSONDE_REF, or the input
+      # of a manual run, picks another branch, tag or commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ vars.LIBSONDE_REPOSITORY || format('{0}/libsonde', github.repository_owner) }}
+          ref: ${{ inputs.libsonde_ref || vars.LIBSONDE_REF || '' }}
+          path: libsonde
+          persist-credentials: false
+      - name: zlib (the gzip tests round-trip through it)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends zlib1g-dev
+      - name: Configure
+        # Warnings are errors here and only here.
+        run: >
+          cmake -S libsonde_app -B build
+          -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+          -DSONDE_APP_REQUIRE_ZLIB=ON
+          -DCMAKE_BUILD_TYPE=${{ matrix.build == 'sanitize' && 'RelWithDebInfo' || 'Release' }}
+          -DSONDE_APP_SANITIZE=${{ matrix.build == 'sanitize' && 'ON' || 'OFF' }}
+      - name: Build
+        run: cmake --build build -j 4
+      - name: Test
+        # Includes the Python checker and the host driver against the
+        # stand-in server (app_sondehub_check, app_sondehub_mock): loopback.
+        run: ctest --test-dir build --output-on-failure -j 4
+
+  documents:
+    name: documents
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: libsonde_app
+          persist-credentials: false
+      # libsonde beside it: two headers and the test harness come from there.
+      # By default the repository of that name under the same account, at
+      # its default branch. A fork that keeps libsonde elsewhere sets the
+      # repository variable LIBSONDE_REPOSITORY; LIBSONDE_REF, or the input
+      # of a manual run, picks another branch, tag or commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ vars.LIBSONDE_REPOSITORY || format('{0}/libsonde', github.repository_owner) }}
+          ref: ${{ inputs.libsonde_ref || vars.LIBSONDE_REF || '' }}
+          path: libsonde
+          persist-credentials: false
+      - name: zlib
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends zlib1g-dev
+      - name: Check and run the documents
+        working-directory: libsonde_app
+        run: python3 tools/check_docs.py --run

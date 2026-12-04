@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Clive Blackledge
+name: Bug
+description: The library, a tool or a document does something wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A security problem (a crash or hang on crafted input, or a way to make the library send something it should refuse) does not belong here: use the Security tab, "Report a vulnerability", or, where that button is not shown, the form "Private contact" (give no details there).
+
+        Do not paste anything that shows where a receiver stands or whose it is: a listener document with a real position, callsign or contact e-mail address, a log made with `--log-positions` or `--log-contact`. The stand-in server's log always keeps the callsign. Replace such values before you paste.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: The commit hash or release tag of libsonde_app, and of the libsonde beside it.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform and compiler
+      description: For example "Ubuntu 24.04 x86-64, GCC 13.3" or "ESP-IDF 5.5.5, esp32s3".
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - a request that was built (telemetry entry, listener document)
+        - a gate or the plausibility filter (a frame sent that should not be, or the reverse)
+        - the queue (batching, retries, rate limits)
+        - the stand-in server or the checker
+        - NMEA, geodesy, gzip
+        - build or documents
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: A test case, the input frame fields, or the stand-in server's log line for the request (positions, callsigns and e-mail addresses replaced). Say whether the stand-in server or the SondeHub service showed the problem.
+      render: text
+    validations:
+      required: true

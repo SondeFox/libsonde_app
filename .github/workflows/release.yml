@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Clive Blackledge
+# A release: push a tag "v" + the version of project() in CMakeLists.txt. The
+# tree is built and tested beside libsonde, then a GitHub Release is made
+# with the source archives and their SHA-256 sums. Only the workflow's own
+# token is used.
+name: release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: libsonde_app
+          persist-credentials: false
+      # A release is tested beside the libsonde release its changelog names
+      # ("Goes with libsonde X.Y.Z"), not beside whatever libsonde's default
+      # branch holds that day.
+      - name: Which libsonde this release goes with
+        id: pair
+        working-directory: libsonde_app
+        run: |
+          version="$(sed -n 's/.*\*\*Goes with\*\* libsonde \([0-9][0-9.]*[0-9]\)\..*/\1/p' CHANGELOG.md | head -1)"
+          test -n "$version"
+          echo "libsonde=v$version" >> "$GITHUB_OUTPUT"
+          echo "libsonde v$version"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ vars.LIBSONDE_REPOSITORY || format('{0}/libsonde', github.repository_owner) }}
+          ref: ${{ steps.pair.outputs.libsonde }}
+          path: libsonde
+          persist-credentials: false
+      - name: The tag is the version of the project
+        working-directory: libsonde_app
+        run: |
+          project="v$(sed -n 's/.*project(libsonde_app[^)]*VERSION[[:space:]]*\([0-9.]*\).*/\1/p' CMakeLists.txt)"
+          echo "tag $GITHUB_REF_NAME, CMakeLists.txt $project"
+          test "$GITHUB_REF_NAME" = "$project"
+          grep -q "^## ${project#v}\( \|\$\)" CHANGELOG.md
+      - name: Build and test
+        # The configure step itself refuses a libsonde of another API version.
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends zlib1g-dev
+          cmake -S libsonde_app -B build -DSONDE_APP_REQUIRE_ZLIB=ON
+          cmake --build build -j 4
+          ctest --test-dir build --output-on-failure -j 4
+
+  publish:
+    name: publish
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Source archives and their sums
+        run: |
+          name="${GITHUB_REPOSITORY#*/}-${GITHUB_REF_NAME#v}"
+          git archive --format=tar.gz --prefix="$name/" -o "$name.tar.gz" "$GITHUB_SHA"
+          git archive --format=zip --prefix="$name/" -o "$name.zip" "$GITHUB_SHA"
+          sha256sum "$name.tar.gz" "$name.zip" > SHA256SUMS
+          cat SHA256SUMS
+          # The notes are this version's section of the changelog.
+          awk -v v="## ${GITHUB_REF_NAME#v}" '$0 == v || index($0, v " ") == 1 {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          test -s notes.md
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="${GITHUB_REPOSITORY#*/}-${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md \
+            "$name.tar.gz" "$name.zip" SHA256SUMS

@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (c) 2026 Clive Blackledge
+# CodeQL analysis of the C++ sources: weekly, on changes to main and on pull
+# requests.
+name: codeql
+
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A newer push to a pull request replaces that pull request's run. Every
+  # other run is alone in its group.
+  group: codeql-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: analyze
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: libsonde_app
+          persist-credentials: false
+      # libsonde beside it: two headers and the test harness come from there.
+      # By default the repository of that name under the same account, at
+      # its default branch; the repository variables LIBSONDE_REPOSITORY and
+      # LIBSONDE_REF pick another.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ vars.LIBSONDE_REPOSITORY || format('{0}/libsonde', github.repository_owner) }}
+          ref: ${{ vars.LIBSONDE_REF || '' }}
+          path: libsonde
+          persist-credentials: false
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: c-cpp
+          build-mode: manual
+          source-root: libsonde_app
+      - name: Build
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends zlib1g-dev
+          cmake -S libsonde_app -B build
+          cmake --build build -j 4
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:c-cpp
+          checkout_path: ${{ github.workspace }}/libsonde_app
