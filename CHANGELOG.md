@@ -8,10 +8,9 @@ minor version may change the API.
 
 Nothing yet.
 
-## 0.1.0
+## 0.1.0 - 2026-12-04
 
-The first public version. The release date is added to this heading when the
-tag is made.
+The first public version.
 
 - **Upload core:** the per-frame admission gate, the JSON builders for
   telemetry entries and the listener document, the upload queue with
