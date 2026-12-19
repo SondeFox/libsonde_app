@@ -6,7 +6,10 @@ minor version may change the API.
 
 ## Unreleased
 
-Nothing yet.
+- `type_from_libsonde` maps libsonde's AFSK-lane types: 15 (iMet with its
+  model pending, never uploaded) to `SondeType::IMET`, 16 to `IMET1` and 17
+  (SRS-C50) to `C50`. They were `Unknown`, so a host that turns on libsonde's
+  AFSK lanes saw its iMet-1 and C50 frames as Unknown and never uploaded them.
 
 ## 0.1.0 - 2026-12-04
 

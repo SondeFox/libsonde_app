@@ -140,8 +140,11 @@ SondeType type_from_libsonde(uint8_t v) {
         case 12: return SondeType::MRZ;
         case 13: return SondeType::MTS01;
         case 14: return SondeType::DFM;
-        // 15..17 (iMet model pending, iMet-1, SRS-C50: the AFSK lanes) are
-        // not mapped here yet.
+        // The AFSK lanes: iMet with its model pending or identity
+        // quarantined (never uploadable), iMet-1, SRS-C50.
+        case 15: return SondeType::IMET;
+        case 16: return SondeType::IMET1;
+        case 17: return SondeType::C50;
         case 18: return SondeType::HORUS_V1;
         case 19: return SondeType::HORUS_V2;
         case 20: return SondeType::HORUS_V3;

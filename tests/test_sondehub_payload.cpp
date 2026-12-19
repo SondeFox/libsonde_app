@@ -387,7 +387,11 @@ SONDE_TEST(bare_horus_frame_and_overflow_are_handled_cleanly) {
     SONDE_CHECK(type_from_libsonde(18) == SondeType::HORUS_V1 &&
                 type_from_libsonde(20) == SondeType::HORUS_V3 &&
                 type_from_libsonde(21) == SondeType::OPENSTRATOKIT);
-    SONDE_CHECK(type_from_libsonde(15) == SondeType::Unknown && type_from_libsonde(22) == SondeType::Unknown);
+    SONDE_CHECK(type_from_libsonde(15) == SondeType::IMET &&
+                type_from_libsonde(16) == SondeType::IMET1 &&
+                type_from_libsonde(17) == SondeType::C50);
+    SONDE_CHECK(type_from_libsonde(8) == SondeType::IMET4);
+    SONDE_CHECK(type_from_libsonde(22) == SondeType::Unknown);
     return true;
 }
 
