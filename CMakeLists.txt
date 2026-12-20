@@ -104,7 +104,7 @@ cmake_minimum_required(VERSION 3.16)
 sonde_app_find_libsonde()
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-    project(libsonde_app LANGUAGES CXX VERSION 0.1.0)
+    project(libsonde_app LANGUAGES CXX VERSION 0.1.1)
     set(SONDE_APP_TOP_LEVEL ON)
     set(CMAKE_CXX_STANDARD 17)
     set(CMAKE_CXX_STANDARD_REQUIRED ON)

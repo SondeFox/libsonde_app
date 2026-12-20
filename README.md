@@ -104,7 +104,7 @@ the server received.
 
 ## Status and versioning
 
-Version 0.1.0 (`project(... VERSION)` in `CMakeLists.txt`);
+Version 0.1.1 (`project(... VERSION)` in `CMakeLists.txt`);
 [`CHANGELOG.md`](CHANGELOG.md) says what each version changed. The API is
 the C++ headers under `include/sonde_app/`. Before 1.0 a new minor version
 may change it.
